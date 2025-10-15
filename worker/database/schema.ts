@@ -523,8 +523,13 @@ export const userModelProviders = sqliteTable('user_model_providers', {
     
     // Provider Details
     name: text('name').notNull(), // User-friendly name (e.g., "My Local Ollama")
-    baseUrl: text('base_url').notNull(), // OpenAI-compatible API base URL
+    providerType: text('provider_type').notNull(), // Provider type from AIProvider enum
+    baseUrl: text('base_url').notNull(), // API base URL (can be custom)
     secretId: text('secret_id').references(() => userSecrets.id), // API key stored in userSecrets
+    
+    // Provider Capabilities
+    availableModels: text('available_models', { mode: 'json' }), // Cached list of available models
+    modelsLastFetched: integer('models_last_fetched', { mode: 'timestamp' }), // When models were last fetched
     
     // Status and Metadata
     isActive: integer('is_active', { mode: 'boolean' }).default(true),

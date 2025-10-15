@@ -87,6 +87,12 @@ export type {
   TestProviderRequest
 } from 'worker/api/controllers/modelProviders/types';
 
+// Available Models API Types
+export type {
+  ProviderModelsData,
+  AvailableModelsData
+} from 'worker/api/controllers/modelProviders/availableModelsController';
+
 // Frontend model config update interface that matches backend schema
 export interface ModelConfigUpdate {
   modelName?: string | null;

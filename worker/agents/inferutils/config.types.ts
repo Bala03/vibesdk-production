@@ -43,6 +43,35 @@ export enum AIModels {
     // Cerebras models
     CEREBRAS_GPT_OSS = 'cerebras/gpt-oss-120b',
     CEREBRAS_QWEN_3_CODER = 'cerebras/qwen-3-coder-480b',
+    
+    // Together AI models
+    TOGETHER_LLAMA_3_1_405B = 'together/llama-3.1-405b-instruct',
+    TOGETHER_LLAMA_3_1_70B = 'together/llama-3.1-70b-instruct',
+    TOGETHER_MIXTRAL_8X22B = 'together/mixtral-8x22b-instruct',
+    TOGETHER_QWEN_2_5_72B = 'together/qwen-2.5-72b-instruct',
+    
+    // Groq models
+    GROQ_LLAMA_3_1_70B = 'groq/llama-3.1-70b-versatile',
+    GROQ_LLAMA_3_1_8B = 'groq/llama-3.1-8b-instant',
+    GROQ_MIXTRAL_8X7B = 'groq/mixtral-8x7b-32768',
+    
+    // Anyscale models
+    ANYSCALE_LLAMA_3_1_70B = 'anyscale/meta-llama/Llama-3.1-70B-Instruct',
+    ANYSCALE_MIXTRAL_8X22B = 'anyscale/mistralai/Mixtral-8x22B-Instruct-v0.1',
+    
+    // Perplexity models
+    PERPLEXITY_LLAMA_3_1_SONAR_LARGE = 'perplexity/llama-3.1-sonar-large-128k-online',
+    PERPLEXITY_LLAMA_3_1_SONAR_SMALL = 'perplexity/llama-3.1-sonar-small-128k-online',
+    
+    // Fireworks models
+    FIREWORKS_LLAMA_3_1_405B = 'fireworks/llama-v3p1-405b-instruct',
+    FIREWORKS_LLAMA_3_1_70B = 'fireworks/llama-v3p1-70b-instruct',
+    FIREWORKS_QWEN_2_5_72B = 'fireworks/qwen2p5-72b-instruct',
+    
+    // DeepInfra models
+    DEEPINFRA_LLAMA_3_1_405B = 'deepinfra/meta-llama/Meta-Llama-3.1-405B-Instruct',
+    DEEPINFRA_LLAMA_3_1_70B = 'deepinfra/meta-llama/Meta-Llama-3.1-70B-Instruct',
+    DEEPINFRA_QWEN_2_5_72B = 'deepinfra/Qwen/Qwen2.5-72B-Instruct',
 }
 
 export interface ModelConfig {

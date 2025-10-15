@@ -29,7 +29,9 @@ import type {
   UserModelConfigWithMetadata, 
   ModelConfigUpdate, 
   AIModels,
-  ByokProvidersData
+  ByokProvidersData,
+  AvailableModelsData,
+  UserModelProvider
 } from '@/api-types';
 import type { AgentDisplayConfig } from './model-config-tabs';
 
@@ -114,6 +116,10 @@ export function ConfigModal({
   // BYOK data state
   const [byokData, setByokData] = useState<ByokProvidersData | null>(null);
   const [loadingByok, setLoadingByok] = useState(false);
+  
+  // Custom providers and available models
+  const [customProviders, setCustomProviders] = useState<UserModelProvider[]>([]);
+  const [availableModelsData, setAvailableModelsData] = useState<AvailableModelsData | null>(null);
 
   // Load BYOK data
   const loadByokData = async () => {
@@ -127,6 +133,25 @@ export function ConfigModal({
       console.error('Failed to load BYOK data:', error);
     } finally {
       setLoadingByok(false);
+    }
+  };
+  
+  // Load custom providers and available models
+  const loadProvidersData = async () => {
+    try {
+      // Load custom providers
+      const providersResponse = await apiClient.getModelProviders();
+      if (providersResponse.success && providersResponse.data) {
+        setCustomProviders(providersResponse.data.providers);
+      }
+      
+      // Load available models
+      const modelsResponse = await apiClient.getAvailableModels();
+      if (modelsResponse.success && modelsResponse.data) {
+        setAvailableModelsData(modelsResponse.data);
+      }
+    } catch (error) {
+      console.error('Failed to load providers data:', error);
     }
   };
 
@@ -145,6 +170,7 @@ export function ConfigModal({
       setByokModalOpen(false);
       setIsInitialOpen(true);
       loadByokData();
+      loadProvidersData();
     } else if (!isOpen && isInitialOpen) {
       // Modal closed - reset for next time
       setIsInitialOpen(false);
@@ -175,7 +201,7 @@ export function ConfigModal({
   const availableModels = useMemo(() => {
     if (!byokData) return [];
 
-    const models: { value: string; label: string; provider: string; hasUserKey: boolean; byokAvailable: boolean }[] = [];
+    const models: { value: string; label: string; provider: string; hasUserKey: boolean; byokAvailable: boolean; isCustomProvider?: boolean }[] = [];
     const processedModels = new Set<string>();
     
     // First, add all BYOK models (they have BYOK capability)
@@ -191,12 +217,40 @@ export function ConfigModal({
             label: getModelDisplayName(modelStr),
             provider,
             hasUserKey,
-            byokAvailable: true
+            byokAvailable: true,
+            isCustomProvider: false
           });
           processedModels.add(modelStr);
         }
       });
     });
+    
+    // Add models from custom providers
+    if (availableModelsData) {
+      availableModelsData.providers.forEach(providerData => {
+        // Check if this is a custom provider
+        const customProvider = customProviders.find(cp => 
+          cp.providerType === providerData.provider || cp.name === providerData.displayName
+        );
+        
+        if (customProvider && providerData.models.length > 0) {
+          providerData.models.forEach(model => {
+            const modelStr = `${providerData.provider}/${model.id}`;
+            if (!processedModels.has(modelStr)) {
+              models.push({
+                value: modelStr,
+                label: `${model.displayName || model.name} (${customProvider.name})`,
+                provider: providerData.provider,
+                hasUserKey: true, // Custom providers always have keys
+                byokAvailable: false, // Custom providers don't need BYOK
+                isCustomProvider: true
+              });
+              processedModels.add(modelStr);
+            }
+          });
+        }
+      });
+    }
     
     // Then, add platform-only models (no BYOK capability)
     byokData.platformModels.forEach(model => {
@@ -214,7 +268,7 @@ export function ConfigModal({
     });
     
     return models.sort((a, b) => a.label.localeCompare(b.label));
-  }, [byokData]);
+  }, [byokData, availableModelsData, customProviders]);
 
   // Get current model's BYOK status
   const selectedModelInfo = useMemo(() => {

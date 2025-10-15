@@ -56,6 +56,7 @@ import {
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 import { ByokApiKeysModal } from '@/components/byok-api-keys-modal';
+import { CustomProvidersSection } from '@/components/custom-providers-section';
 
 // Import provider logos (reusing existing pattern from BYOK modal)
 import OpenAILogo from '@/assets/provider-logos/openai.svg?react';
@@ -612,6 +613,9 @@ export default function SettingsPage() {
 							)}
 						</CardContent>
 					</Card> */}
+
+					{/* Custom Providers Section */}
+					<CustomProvidersSection onProvidersChanged={loadModelConfigs} />
 
 					{/* Model Configuration Section */}
 					<Card id="model-configs">

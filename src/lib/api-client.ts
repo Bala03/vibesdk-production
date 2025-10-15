@@ -848,6 +848,24 @@ class ApiClient {
 		});
 	}
 
+	/**
+	 * Get all available models across providers
+	 */
+	async getAvailableModels(): Promise<ApiResponse<AvailableModelsData>> {
+		return this.request<AvailableModelsData>('/api/models/available');
+	}
+
+	/**
+	 * Refresh models for a specific provider
+	 */
+	async refreshProviderModels(
+		provider: string,
+	): Promise<ApiResponse<ProviderModelsData>> {
+		return this.request<ProviderModelsData>(`/api/models/refresh/${provider}`, {
+			method: 'POST',
+		});
+	}
+
 	// ===============================
 	// Secrets API Methods
 	// ===============================

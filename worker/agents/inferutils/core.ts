@@ -24,6 +24,10 @@ import { SecurityError, RateLimitExceededError } from 'shared/types/errors';
 import { executeToolWithDefinition } from '../tools/customTools';
 import { RateLimitType } from 'worker/services/rate-limit/config';
 import { MAX_LLM_MESSAGES, MAX_TOOL_CALLING_DEPTH } from '../constants';
+import { buildProviderConfiguration, getProviderFromModel } from './providers';
+import { ModelProvidersService } from '../../database/services/ModelProvidersService';
+import { SecretsService } from '../../database/services/SecretsService';
+import { AIGatewayProviders } from '../../types/ai-gateway';
 
 function optimizeInputs(messages: Message[]): Message[] {
     return messages.map((message) => ({
@@ -262,46 +266,78 @@ export async function getConfigurationForModel(
     apiKey: string,
     defaultHeaders?: Record<string, string>,
 }> {
-    let providerForcedOverride: AIGatewayProviders | undefined;
-    // Check if provider forceful-override is set
-    const match = model.match(/\[(.*?)\]/);
-    if (match) {
-        const provider = match[1];
-        if (provider === 'openrouter') {
-            return {
-                baseURL: 'https://openrouter.ai/api/v1',
-                apiKey: env.OPENROUTER_API_KEY,
-            };
-        } else if (provider === 'gemini') {
-            return {
-                baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-                apiKey: env.GOOGLE_AI_STUDIO_API_KEY,
-            };
-        } else if (provider === 'claude') {
-            return {
-                baseURL: 'https://api.anthropic.com/v1/',
-                apiKey: env.ANTHROPIC_API_KEY,
-            };
+    try {
+        // First check if user has custom providers configured
+        const modelProvidersService = new ModelProvidersService(env);
+        const secretsService = new SecretsService(env);
+        
+        // Extract provider from model name
+        const provider = getProviderFromModel(model);
+        
+        // Check user's custom providers
+        const userProviders = await modelProvidersService.getUserProviders(userId);
+        const customProvider = userProviders.find(p => 
+            p.isActive && 
+            (p.providerType === provider || p.name === provider)
+        );
+        
+        if (customProvider && customProvider.secretId) {
+            const apiKey = await secretsService.getSecretValue(userId, customProvider.secretId);
+            if (apiKey) {
+                const config = await buildProviderConfiguration(
+                    model, 
+                    env, 
+                    userId,
+                    new Map([[provider, { apiKey, baseUrl: customProvider.baseUrl }]])
+                );
+                
+                // Add gateway token for wholesaling if needed
+                const defaultHeaders = env.CLOUDFLARE_AI_GATEWAY_TOKEN && 
+                    apiKey !== env.CLOUDFLARE_AI_GATEWAY_TOKEN ? {
+                    'cf-aig-authorization': `Bearer ${env.CLOUDFLARE_AI_GATEWAY_TOKEN}`,
+                } : config.headers;
+                
+                return {
+                    baseURL: config.baseUrl,
+                    apiKey: config.apiKey,
+                    defaultHeaders
+                };
+            }
         }
-        providerForcedOverride = provider as AIGatewayProviders;
+        
+        // Fall back to environment configuration
+        const config = await buildProviderConfiguration(model, env, userId);
+        
+        // Add gateway token for wholesaling if needed
+        const defaultHeaders = env.CLOUDFLARE_AI_GATEWAY_TOKEN && 
+            config.apiKey !== env.CLOUDFLARE_AI_GATEWAY_TOKEN ? {
+            'cf-aig-authorization': `Bearer ${env.CLOUDFLARE_AI_GATEWAY_TOKEN}`,
+        } : config.headers;
+        
+        return {
+            baseURL: config.baseUrl,
+            apiKey: config.apiKey,
+            defaultHeaders
+        };
+    } catch (error) {
+        // Fallback to legacy behavior if new system fails
+        console.error('Error in new provider configuration, falling back to legacy:', error);
+        
+        const provider = model.split('/')[0];
+        const baseURL = await buildGatewayUrl(env);
+        const apiKey = await getApiKey(provider, env, userId);
+        
+        const defaultHeaders = env.CLOUDFLARE_AI_GATEWAY_TOKEN && 
+            apiKey !== env.CLOUDFLARE_AI_GATEWAY_TOKEN ? {
+            'cf-aig-authorization': `Bearer ${env.CLOUDFLARE_AI_GATEWAY_TOKEN}`,
+        } : undefined;
+        
+        return {
+            baseURL,
+            apiKey,
+            defaultHeaders
+        };
     }
-
-    const baseURL = await buildGatewayUrl(env, providerForcedOverride);
-
-    // Extract the provider name from model name. Model name is of type `provider/model_name`
-    const provider = providerForcedOverride || model.split('/')[0];
-    // Try to find API key of type <PROVIDER>_API_KEY else default to CLOUDFLARE_AI_GATEWAY_TOKEN
-    // `env` is an interface of type `Env`
-    const apiKey = await getApiKey(provider, env, userId);
-    // AI Gateway Wholesaling checks
-    const defaultHeaders = env.CLOUDFLARE_AI_GATEWAY_TOKEN && apiKey !== env.CLOUDFLARE_AI_GATEWAY_TOKEN ? {
-        'cf-aig-authorization': `Bearer ${env.CLOUDFLARE_AI_GATEWAY_TOKEN}`,
-    } : undefined;
-    return {
-        baseURL,
-        apiKey,
-        defaultHeaders
-    };
 }
 
 type InferArgsBase = {

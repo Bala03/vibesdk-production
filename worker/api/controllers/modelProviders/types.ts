@@ -32,11 +32,13 @@ export interface ModelProviderTestData {
     success: boolean;
     error?: string;
     responseTime?: number;
+    availableModels?: string[]; // List of available model IDs
 }
 
 // Request input types
 export interface CreateProviderRequest {
     name: string;
+    providerType: string;
     baseUrl: string;
     apiKey: string;
 }
