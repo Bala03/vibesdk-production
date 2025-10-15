@@ -21,10 +21,13 @@ import {
     TestProviderRequest
 } from './types';
 import { createLogger } from '../../../logger';
+import { ModelRegistry } from '../../../agents/inferutils/model-registry';
+import { AIProvider, getProviderConfig } from '../../../agents/inferutils/providers';
 
 // Validation schemas
 const createProviderSchema = z.object({
     name: z.string().min(1).max(100),
+    providerType: z.nativeEnum(AIProvider),
     baseUrl: z.string().url(),
     apiKey: z.string().min(1)
 });
@@ -116,27 +119,40 @@ export class ModelProvidersController extends BaseController {
                 );
             }
     
-            const { name, baseUrl, apiKey } = validation.data;
+            const { name, providerType, baseUrl, apiKey } = validation.data;
             const modelProvidersService = new ModelProvidersService(env);
             const exists = await modelProvidersService.providerExists(user.id, name);
             if (exists) {
                 throw new Error('Provider name already exists');
             }
     
+            // Fetch available models for the provider
+            const modelRegistry = new ModelRegistry(env);
+            let availableModels: string[] = [];
+            try {
+                const models = await modelRegistry.getModelsForProvider(providerType, apiKey, baseUrl);
+                availableModels = models.map(m => m.id);
+            } catch (error) {
+                this.logger.warn('Failed to fetch models for provider:', error);
+            }
+    
             const secretsService = new SecretsService(env);
             const secretResult = await secretsService.storeSecret(user.id, {
                 name: `${name} API Key`,
-                provider: 'custom',
+                provider: providerType,
                 secretType: 'api_key',
                 value: apiKey,
-                description: `API key for custom provider: ${name}`,
+                description: `API key for ${providerType} provider: ${name}`,
                 expiresAt: null
             });
     
             const provider = await modelProvidersService.createProvider(user.id, {
                 name,
+                providerType,
                 baseUrl,
-                secretId: secretResult.id
+                secretId: secretResult.id,
+                availableModels,
+                modelsLastFetched: availableModels.length > 0 ? new Date() : undefined
             });
     
             return ModelProvidersController.createSuccessResponse<ModelProviderCreateData>({
@@ -311,28 +327,76 @@ export class ModelProvidersController extends BaseController {
     
             const startTime = Date.now();
             try {
-                const testUrl = `${baseUrl.replace(/\/$/, '')}/models`;
-                const response = await fetch(testUrl, {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${apiKey}`,
-                        'Content-Type': 'application/json'
+                // Determine provider type from the provider ID or base URL
+                let providerType = AIProvider.CUSTOM;
+                if (validation.data.providerId) {
+                    const provider = await modelProvidersService.getProvider(user.id, validation.data.providerId);
+                    if (provider?.providerType) {
+                        providerType = provider.providerType as AIProvider;
                     }
-                });
-    
+                } else {
+                    // Try to detect provider type from base URL
+                    const urlLower = baseUrl.toLowerCase();
+                    if (urlLower.includes('openai.com')) {
+                        providerType = AIProvider.OPENAI;
+                    } else if (urlLower.includes('anthropic.com')) {
+                        providerType = AIProvider.ANTHROPIC;
+                    } else if (urlLower.includes('openrouter.ai')) {
+                        providerType = AIProvider.OPENROUTER;
+                    } else if (urlLower.includes('groq.com')) {
+                        providerType = AIProvider.GROQ;
+                    } else if (urlLower.includes('cerebras.ai')) {
+                        providerType = AIProvider.CEREBRAS;
+                    } else if (urlLower.includes('together.xyz')) {
+                        providerType = AIProvider.TOGETHER;
+                    } else if (urlLower.includes('anyscale.com')) {
+                        providerType = AIProvider.ANYSCALE;
+                    } else if (urlLower.includes('perplexity.ai')) {
+                        providerType = AIProvider.PERPLEXITY;
+                    } else if (urlLower.includes('fireworks.ai')) {
+                        providerType = AIProvider.FIREWORKS;
+                    } else if (urlLower.includes('deepinfra.com')) {
+                        providerType = AIProvider.DEEPINFRA;
+                    } else if (urlLower.includes('generativelanguage.googleapis.com')) {
+                        providerType = AIProvider.GOOGLE_AI_STUDIO;
+                    }
+                }
+                
+                // Fetch available models
+                const modelRegistry = new ModelRegistry(env);
+                const models = await modelRegistry.getModelsForProvider(providerType, apiKey, baseUrl);
                 const responseTime = Date.now() - startTime;
     
-                if (response.ok) {
+                if (models.length > 0) {
                     return ModelProvidersController.createSuccessResponse<ModelProviderTestData>({
                         success: true,
-                        responseTime
+                        responseTime,
+                        availableModels: models.map(m => m.id)
                     });
                 } else {
-                    const errorText = await response.text();
-                    return ModelProvidersController.createErrorResponse<ModelProviderTestData>(
-                        `API request failed: ${response.status} ${errorText}`,
-                        500
-                    );
+                    // If no models found, still try basic connectivity test
+                    const testUrl = `${baseUrl.replace(/\/$/, '')}/models`;
+                    const response = await fetch(testUrl, {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${apiKey}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        return ModelProvidersController.createSuccessResponse<ModelProviderTestData>({
+                            success: true,
+                            responseTime,
+                            availableModels: []
+                        });
+                    } else {
+                        const errorText = await response.text();
+                        return ModelProvidersController.createErrorResponse<ModelProviderTestData>(
+                            `API request failed: ${response.status} ${errorText}`,
+                            500
+                        );
+                    }
                 }
             } catch (error) {
                 return ModelProvidersController.createErrorResponse<ModelProviderTestData>(

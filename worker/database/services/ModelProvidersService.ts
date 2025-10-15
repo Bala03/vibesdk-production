@@ -9,14 +9,20 @@ import { generateId } from '../../utils/idGenerator';
 
 export interface CreateProviderData {
     name: string;
+    providerType: string;
     baseUrl: string;
     secretId: string;
+    availableModels?: string[];
+    modelsLastFetched?: Date;
 }
 
 export interface UpdateProviderData {
     name?: string;
+    providerType?: string;
     baseUrl?: string;
     secretId?: string | null;
+    availableModels?: string[];
+    modelsLastFetched?: Date;
     isActive?: boolean;
 }
 
@@ -48,8 +54,11 @@ export class ModelProvidersService extends BaseService {
             id: providerId,
             userId,
             name: data.name,
+            providerType: data.providerType,
             baseUrl: data.baseUrl,
             secretId: data.secretId,
+            availableModels: data.availableModels || null,
+            modelsLastFetched: data.modelsLastFetched || null,
             isActive: true,
             createdAt: new Date(),
             updatedAt: new Date()

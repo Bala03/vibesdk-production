@@ -74,8 +74,22 @@ Before clicking "Deploy to Cloudflare", have these ready:
 - Workers for Platforms subscription
 - Advanced Certificate Manager (needed when you map a first-level subdomain such as `abc.xyz.com` so Cloudflare can issue the required wildcard certificate for preview apps on `*.abc.xyz.com`)
 
-### 🔑 Required API Key
+### 🔑 Required API Keys
+
+**Primary Provider (Required)**
 - **Google Gemini API Key** - Get from [ai.google.dev](https://ai.google.dev)
+
+**Additional Providers (Optional - Add any for more models)**
+- **OpenAI API Key** - Get from [platform.openai.com](https://platform.openai.com)
+- **Anthropic API Key** - Get from [console.anthropic.com](https://console.anthropic.com)
+- **OpenRouter API Key** - Get from [openrouter.ai](https://openrouter.ai)
+- **Groq API Key** - Get from [console.groq.com](https://console.groq.com)
+- **Together AI API Key** - Get from [api.together.xyz](https://api.together.xyz)
+- **Cerebras API Key** - Get from [cloud.cerebras.ai](https://cloud.cerebras.ai)
+- **Anyscale API Key** - Get from [app.anyscale.com](https://app.anyscale.com)
+- **Perplexity API Key** - Get from [perplexity.ai](https://perplexity.ai)
+- **Fireworks API Key** - Get from [app.fireworks.ai](https://app.fireworks.ai)
+- **DeepInfra API Key** - Get from [deepinfra.com](https://deepinfra.com)
 
 Once you click "Deploy to Cloudflare", you'll be taken to your Cloudflare dashboard where you can configure your VibeSDK deployment with these variables. 
 
@@ -83,13 +97,28 @@ Once you click "Deploy to Cloudflare", you'll be taken to your Cloudflare dashbo
 
 ### 🔑 What you'll configure
 
-- `GOOGLE_AI_STUDIO_API_KEY` - Your Google Gemini API key for Gemini models
+**Required Configuration**
+- `GOOGLE_AI_STUDIO_API_KEY` - Your Google Gemini API key (primary AI provider)
 - `JWT_SECRET` - Secure random string for session management
 - `WEBHOOK_SECRET` - Webhook authentication secret
 - `SECRETS_ENCRYPTION_KEY` - Encryption key for secrets
-- `SANDBOX_INSTANCE_TYPE` - Container performance tier (optional, see section below)
-- `ALLOWED_EMAIL` - Email address of the user allowed to use the app. This is used to verify the user's identity and prevent unauthorized access.
-- `CUSTOM_DOMAIN` - Custom domain for your app that you have configured in Cloudflare (**Required**). If you use a first-level subdomain such as `abc.xyz.com`, make sure the Advanced Certificate Manager add-on is active on that zone.
+- `ALLOWED_EMAIL` - Email address of the user allowed to use the app
+- `CUSTOM_DOMAIN` - Custom domain for your app (**Required**)
+
+**Optional AI Providers** - Add any of these for additional models:
+- `OPENAI_API_KEY` - For GPT-4, GPT-3.5 models
+- `ANTHROPIC_API_KEY` - For Claude 3 models
+- `OPENROUTER_API_KEY` - Access to 100+ models through one API
+- `GROQ_API_KEY` - Ultra-fast inference for Llama, Mixtral
+- `TOGETHER_API_KEY` - Large open-source models
+- `CEREBRAS_API_KEY` - Extremely fast inference
+- `ANYSCALE_API_KEY` - Scalable open-source models
+- `PERPLEXITY_API_KEY` - Models with internet search
+- `FIREWORKS_API_KEY` - Fast open-source model inference
+- `DEEPINFRA_API_KEY` - Cost-effective model hosting
+
+**Optional Configuration**
+- `SANDBOX_INSTANCE_TYPE` - Container performance tier (see section below)
 
 ### Custom domain DNS setup
 
@@ -149,6 +178,85 @@ The `SANDBOX_INSTANCE_TYPE` controls:
 - **Resource Availability** - Memory and disk space for complex applications
 
 > **💡 Pro Tip**: Start with `standard-3` (the new default) for the best balance of performance and resources. Upgrade to `standard-4` if you need maximum CPU performance for compute-intensive applications.
+
+### 🤖 AI Provider Configuration
+
+VibeSDK supports multiple AI providers with configurable base URLs. You can use standard providers or connect to any OpenAI/Anthropic-compatible API.
+
+#### Supported Providers
+
+**Native Providers**
+- **OpenAI** - GPT-4, GPT-3.5 models
+- **Anthropic** - Claude 3 Opus, Sonnet, Haiku
+- **Google AI Studio** - Gemini Pro, Flash models
+- **OpenRouter** - Access 100+ models through one API
+
+**Inference Providers**
+- **Groq** - Ultra-fast Llama & Mixtral inference
+- **Together AI** - Llama, Mixtral, and other open models
+- **Cerebras** - Extremely fast inference speeds
+- **Anyscale** - Scalable open-source models
+- **Perplexity** - Models with real-time internet access
+- **Fireworks** - Fast and affordable inference
+- **DeepInfra** - Cost-effective GPU inference
+
+**Compatible Providers**
+- **OpenAI Compatible** - Any API following OpenAI's format (Ollama, vLLM, etc.)
+- **Anthropic Compatible** - Any API following Anthropic's format
+- **Custom** - Generic provider with custom base URL
+
+#### Adding Custom Providers
+
+After deployment, you can add custom AI providers through the API:
+
+```bash
+# Add a local Ollama instance
+curl -X POST https://your-domain.com/api/user/providers \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Local Ollama",
+    "providerType": "openai-compatible",
+    "baseUrl": "http://localhost:11434/v1",
+    "apiKey": "ollama"
+  }'
+
+# Add a custom vLLM endpoint
+curl -X POST https://your-domain.com/api/user/providers \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Company vLLM Server",
+    "providerType": "openai-compatible",
+    "baseUrl": "https://vllm.company.com/v1",
+    "apiKey": "your-api-key"
+  }'
+```
+
+#### Fetching Available Models
+
+The system automatically fetches available models from each configured provider:
+
+```bash
+# Get all available models across providers
+curl https://your-domain.com/api/models/available \
+  -H "Authorization: Bearer YOUR_TOKEN"
+
+# Refresh models for a specific provider
+curl -X POST https://your-domain.com/api/models/refresh/openai \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+#### Model Configuration
+
+Users can configure which models to use for different AI tasks:
+- **Blueprint Generation** - Planning and architecture
+- **Code Generation** - Implementation phases
+- **Code Review** - Quality assurance
+- **Real-time Fixes** - Error correction
+- **Conversational Responses** - Chat interactions
+
+Each task can use different models optimized for that specific purpose.
 
 ### 🔗 Post-Deployment: OAuth Setup (Optional)
 
